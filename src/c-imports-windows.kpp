@@ -1,0 +1,3 @@
+requires config::platform == Platform::Windows;
+extern "C" import "windows.h";
+extern "C" import "conio.h";

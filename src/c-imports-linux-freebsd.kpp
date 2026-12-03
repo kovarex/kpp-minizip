@@ -1,0 +1,3 @@
+requires config::platform == Platform::Linux || config::platform == Platform::FreeBSD;
+extern "C" import "sys/stat.h";
+extern "C" import "unistd.h";

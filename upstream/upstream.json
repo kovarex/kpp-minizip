@@ -1,0 +1,32 @@
+{
+  "name": "minizip",
+  "version": "1.2.0",
+  "repository": "https://github.com/zlib-ng/minizip-ng",
+  "branch": "1.2",
+  "commit": "8658af7e0a73d6ac4d94e81dde0e9fa95b1aff47",
+  "date": "2021-05-26",
+  "url": "https://github.com/zlib-ng/minizip-ng/archive/8658af7e0a73d6ac4d94e81dde0e9fa95b1aff47.tar.gz",
+  "sha256": null,
+  "note": "no release: the branch's last commit (README.md, \"Its version\"); the archive's SHA-256 is not known yet",
+  "directory": "minizip-ng-8658af7e0a73d6ac4d94e81dde0e9fa95b1aff47",
+  "files": {
+    "CMakeLists.txt": "4012922d8239c8db3a279ef1bc6d8da6c65906a2d0400f24a03195ba0feb2bc7",
+    "ChangeLog": "e222f92ff99d85113b6d17057dca3eabf3cbcace4a6e310be382130d42daeb69",
+    "LICENSE": "87642305968765a4030fd202ff7006afa67274da7f9bde84506e51ae58ecc2b4",
+    "README.md": "524bf1dd46a4248d3a9df73eae269b558c6520fb053837052e663959d5b71b27",
+    "crypt.c": "5b67e406759858de52964a8855687d1272994f6eb025603503d1a26288aeca62",
+    "crypt.h": "e3f0d60f23871a9275fcb1d80fb1e72cc4f6fdd871c6ffade581e50b964c1a78",
+    "ioapi.c": "b0bd89f11a9715bd90a0874c5415525f59112feff5c44bb836dada50a58c9967",
+    "ioapi.h": "8b8d9b3bba88051ba368dab8912461daac79ce5694348a73217a6ef15a911134",
+    "ioapi_buf.c": "fabf02febf9c416df1724cbc15de31cb5d5f080acf1812e863312d668e8332f8",
+    "ioapi_buf.h": "7d8ca018456d49199f363d6a7ea54cba633d90c2482a52410f2cf34831c9bf05",
+    "ioapi_mem.c": "322368498b3f5cd9c3a09f85c3f2002628a3c00816297244be8b90df25479d4d",
+    "ioapi_mem.h": "fb220797f4533ec46cbb8a090ba2202b772cf32a45f15a26f76fa3eec8b33e9b",
+    "iowin32.c": "51c3bf209560df29445ca6a2e634e68a98954c1db7eac2b191b759597c858888",
+    "iowin32.h": "a3dc372645b89e818843c8d372021114b1e26c70cad9187ba5940cb12dee229a",
+    "unzip.c": "dd844045279949c60f5a956fa8102c749dfda2b91da2e9ed62afc10ed715ecd5",
+    "unzip.h": "a0fdc652dc2afabc32bc6847823cf3112aa276f359065284eb616d7ae06619f7",
+    "zip.c": "39bf7c8bc355bd2bd9309420d4e4959a4f6aa6df2b5641dc1a6976b721957019",
+    "zip.h": "f7f979c61f9bb357d65a322437e3919d892865ede79359ee63d6ee9c73a8d915"
+  }
+}

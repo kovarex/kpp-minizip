@@ -1,0 +1,24 @@
+// minizip 1.2 (minizip-ng's branch 1.2), zip and unzip over zlib, converted to kpp from upstream's last commit of that
+// branch by kpp's converter (README.md). A scoped library (kpp's design.md 16): a program writes its names
+// minizip::unzOpen64, minizip::UNZ_OK, minizip::zip_fileinfo. Its C functions keep their C names, which C code that
+// uses minizip calls, through include/'s unzip.h and zip.h. `kpp --test` here runs its tests.
+void build(Project& project)
+{
+  Library& minizip = project.library("minizip");
+  minizip.version = "2021.5.26";
+  minizip.revision = 1;
+  minizip.license = "Zlib AND Apache-2.0 WITH LLVM-exception";
+  minizip.summary = "minizip 1.2, zip and unzip over zlib, converted to kpp";
+  minizip.homepage = "https://github.com/zlib-ng/minizip-ng/tree/1.2";
+  minizip.repository = "https://github.com/kovarex/kpp-minizip";
+  minizip.author("Gilles Vollant");
+  minizip.author("Even Rouault");
+  minizip.author("Mathias Svensson");
+  minizip.author("Nathan Moinvaziri");
+  minizip.converter = "0.2.2125";
+  minizip.targets({Platform::Windows, Platform::Linux, Platform::FreeBSD});
+  minizip.use("zlib", "1.3.2");
+  minizip.root("src");
+  minizip.cInclude("include");
+  minizip.test("tests");
+}

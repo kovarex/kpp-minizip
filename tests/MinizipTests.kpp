@@ -1,0 +1,209 @@
+// minizip's interface as a kpp program calls it, its names bare here (the library's own tests) where a program
+// writes minizip::zipOpen64, and zlib's qualified, as minizip uses it: a zip file written and read back (deflated
+// and stored entries, an empty one, comments), a zip made and read in memory (ioapi_mem), an archive another encoder
+// wrote (Python's zipfile, tests/harness/inputs/) and damaged archives. The port's full check is the differential
+// harness of tests/harness/ (README.md).
+
+// n bytes of text-like content: words of a few letters, so that deflate finds matches.
+std::Vector<u8> minizipSample(i32 n, u32 seed)
+{
+  std::Vector<u8> out;
+  const char* words[] = {"inserter ", "belt ", "iron-plate ", "copper ", "=", "{", "}\n", "0", "1"};
+  u32 state = seed;
+  while (i32(out.size()) < n)
+  {
+    state = state * 1103515245 + 12345;
+    for (const char* c = words[(state >> 16) % 9]; *c != 0 && i32(out.size()) < n; ++c)
+      out.push_back(u8(*c));
+  }
+  return out;
+}
+
+// The entry unzFile is at: its name, and its data read in pieces of 1000 bytes.
+std::String minizipEntryName(unzFile in)
+{
+  unz_file_info64 info;
+  char name[256];
+  if (unzGetCurrentFileInfo64(in, &info, name, 256, nullptr, 0, nullptr, 0) != UNZ_OK)
+    return "";
+  return std::String(name);
+}
+
+std::Vector<u8> minizipEntryData(unzFile in)
+{
+  std::Vector<u8> out;
+  if (unzOpenCurrentFile(in) != UNZ_OK)
+    return out;
+  u8 piece[1000];
+  i32 got = 0;
+  while ((got = unzReadCurrentFile(in, piece, 1000)) > 0)
+    for (i32 i = 0; i < got; ++i)
+      out.push_back(piece[i]);
+  if (unzCloseCurrentFile(in) != UNZ_OK || got < 0)
+    out.push_back(0xee); // (a read or the CRC check failed: what was read and one byte more, which no test expects)
+  return out;
+}
+
+std::Vector<u8> minizipFileBytes(const std::String& path)
+{
+  std::Vector<u8> out;
+  FILE* file = fopen(path.c_str(), "rb");
+  if (file == nullptr)
+    return out;
+  u8 piece[4096];
+  usize got = 0;
+  while ((got = fread(piece, 1, 4096, file)) > 0)
+    for (usize i = 0; i < got; ++i)
+      out.push_back(piece[i]);
+  fclose(file);
+  return out;
+}
+
+void minizipWriteFile(const std::String& path, const std::Vector<u8>& bytes)
+{
+  FILE* file = fopen(path.c_str(), "wb");
+  if (file == nullptr)
+    return;
+  fwrite(bytes.data(), 1, bytes.size(), file);
+  fclose(file);
+}
+
+test zipWrittenAndRead
+{
+  std::String path = (std::filesystem::temp_directory_path() / "kpp-minizip-test.zip").string();
+  std::Vector<u8> contents[] = {minizipSample(50000, 1), minizipSample(0, 2), minizipSample(7000, 3)};
+  const char* names[] = {"dir/large.txt", "empty.txt", "small.txt"};
+  i32 levels[] = {9, 0, 1};
+  zipFile out = zipOpen64(path.c_str(), APPEND_STATUS_CREATE);
+  require(out != nullptr);
+  for (i32 k = 0; k < 3; ++k)
+  {
+    zip_fileinfo info;
+    info.dos_date = 0x5A215C2F;
+    require(zipOpenNewFileInZip(out, names[k], &info, nullptr, 0, nullptr, 0, k == 0 ? "the large one" : nullptr,
+                                levels[k] == 0 ? 0 : zlib::Z_DEFLATED, levels[k]) == ZIP_OK);
+    if (!contents[k].empty())
+      require(zipWriteInFileInZip(out, contents[k].data(), u32(contents[k].size())) == ZIP_OK);
+    require(zipCloseFileInZip(out) == ZIP_OK);
+  }
+  require(zipClose(out, "three files") == ZIP_OK);
+
+  unzFile in = unzOpen64(path.c_str());
+  require(in != nullptr);
+  unz_global_info64 global;
+  require(unzGetGlobalInfo64(in, &global) == UNZ_OK);
+  check(global.number_entry == 3);
+  char comment[32];
+  check(unzGetGlobalComment(in, comment, 32) == 11);
+  check(std::String(comment) == "three files");
+  i32 k = 0;
+  for (i32 rc = unzGoToFirstFile(in); rc == UNZ_OK && k < 3; rc = unzGoToNextFile(in), ++k)
+  {
+    unz_file_info64 info;
+    require(unzGetCurrentFileInfo64(in, &info, nullptr, 0, nullptr, 0, nullptr, 0) == UNZ_OK);
+    check(minizipEntryName(in) == names[k]);
+    check(info.uncompressed_size == contents[k].size());
+    check(info.compression_method == (levels[k] == 0 ? 0 : zlib::Z_DEFLATED));
+    check(info.crc == zlib::crc32(0, contents[k].data(), u32(contents[k].size())));
+    check(info.dos_date == 0x5A215C2F);
+    check(minizipEntryData(in) == contents[k]);
+  }
+  check(k == 3);
+  check(unzLocateFile(in, "small.txt", nullptr) == UNZ_OK);
+  check(minizipEntryData(in) == contents[2]);
+  check(unzLocateFile(in, "missing.txt", nullptr) == UNZ_END_OF_LIST_OF_FILE);
+  require(unzClose(in) == UNZ_OK);
+  std::filesystem::remove(std::filesystem::path(path));
+}
+
+test zipInMemory
+{
+  zlib_filefunc_def writing;
+  ourmemory_t memory;
+  memory.grow = 1;
+  fill_memory_filefunc(&writing, &memory);
+  zipFile out = zipOpen3("__notused__", APPEND_STATUS_CREATE, 0, nullptr, &writing);
+  require(out != nullptr);
+  std::Vector<u8> content = minizipSample(100000, 4); // more than the 65,535 bytes the memory starts with
+  zip_fileinfo info;
+  require(zipOpenNewFileInZip(out, "in-memory.txt", &info, nullptr, 0, nullptr, 0, nullptr, zlib::Z_DEFLATED, 6) == ZIP_OK);
+  require(zipWriteInFileInZip(out, content.data(), u32(content.size())) == ZIP_OK);
+  require(zipCloseFileInZip(out) == ZIP_OK);
+  require(zipClose(out, nullptr) == ZIP_OK);
+  check(memory.limit > 100 && memory.limit < 20000);
+
+  zlib_filefunc_def reading;
+  ourmemory_t archive;
+  archive.base = memory.base;
+  archive.size = memory.limit;
+  fill_memory_filefunc(&reading, &archive);
+  unzFile in = unzOpen2("__notused__", &reading);
+  require(in != nullptr);
+  require(unzGoToFirstFile(in) == UNZ_OK);
+  check(minizipEntryName(in) == "in-memory.txt");
+  check(minizipEntryData(in) == content);
+  check(unzGoToNextFile(in) == UNZ_END_OF_LIST_OF_FILE);
+  require(unzClose(in) == UNZ_OK);
+  free(memory.base);
+}
+
+test archiveOfPythonsZipfile
+{
+  // tests/harness/inputs/python.zip (inputs/make.sh): seven entries, deflated at levels 1 and 9, stored, an empty
+  // one, a directory, a UTF-8 name and one with Zip64 extra fields, each with the CRC Python wrote. (A library's
+  // tests run in its directory.)
+  std::String path = (std::filesystem::current_path() / "tests" / "harness" / "inputs" / "python.zip").string();
+  unzFile in = unzOpen64(path.c_str());
+  require(in != nullptr);
+  unz_global_info64 global;
+  require(unzGetGlobalInfo64(in, &global) == UNZ_OK);
+  check(global.number_entry == 7);
+  const char* names[] = {"text/large.txt", "text/medium.txt", "data/random.bin", "empty.txt", "folder/",
+                         "text/n\xc3\xa1zov.txt", "data/zeros-zip64.bin"};
+  u64 sizes[] = {150000, 40000, 10000, 0, 0, 700, 100000};
+  i32 k = 0;
+  for (i32 rc = unzGoToFirstFile(in); rc == UNZ_OK && k < 7; rc = unzGoToNextFile(in), ++k)
+  {
+    unz_file_info64 info;
+    require(unzGetCurrentFileInfo64(in, &info, nullptr, 0, nullptr, 0, nullptr, 0) == UNZ_OK);
+    check(minizipEntryName(in) == names[k]);
+    check(info.uncompressed_size == sizes[k]);
+    std::Vector<u8> data = minizipEntryData(in);
+    check(data.size() == sizes[k]);
+    check(zlib::crc32(0, data.data(), u32(data.size())) == info.crc);
+  }
+  check(k == 7);
+  require(unzClose(in) == UNZ_OK);
+}
+
+test damagedArchives
+{
+  std::String path = (std::filesystem::temp_directory_path() / "kpp-minizip-damaged.zip").string();
+  std::Vector<u8> content = minizipSample(20000, 5);
+  zipFile out = zipOpen64(path.c_str(), APPEND_STATUS_CREATE);
+  require(out != nullptr);
+  zip_fileinfo info;
+  require(zipOpenNewFileInZip(out, "entry.txt", &info, nullptr, 0, nullptr, 0, nullptr, zlib::Z_DEFLATED, 6) == ZIP_OK);
+  require(zipWriteInFileInZip(out, content.data(), u32(content.size())) == ZIP_OK);
+  require(zipCloseFileInZip(out) == ZIP_OK);
+  require(zipClose(out, nullptr) == ZIP_OK);
+  std::Vector<u8> bytes = minizipFileBytes(path);
+  require(bytes.size() > 200);
+
+  // A byte of the deflated data changed: inflate's error, or the CRC's at the entry's end.
+  std::Vector<u8> changed = bytes;
+  changed[100] ^= 0x55;
+  minizipWriteFile(path, changed);
+  unzFile in = unzOpen64(path.c_str());
+  require(in != nullptr);
+  require(unzGoToFirstFile(in) == UNZ_OK);
+  check(minizipEntryData(in) != content);
+  require(unzClose(in) == UNZ_OK);
+
+  // The end of central directory record (its last 22 bytes) cut off: no archive. (minizip finds a record cut shorter,
+  // as C minizip does.)
+  std::Vector<u8> cut(bytes.begin(), bytes.end() - 22);
+  minizipWriteFile(path, cut);
+  check(unzOpen64(path.c_str()) == nullptr);
+  std::filesystem::remove(std::filesystem::path(path));
+}
