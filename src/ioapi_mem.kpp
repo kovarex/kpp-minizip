@@ -1,3 +1,7 @@
+// The library's interface (interface.txt): its users write its names qualified (design.md 16).
+// Its functions, defined in the library's files: fopen_mem_func, fopendisk_mem_func, fread_mem_func,
+//   fwrite_mem_func, ftell_mem_func, fseek_mem_func, fclose_mem_func, ferror_mem_func, fill_memory_filefunc
+
 /* ioapi_mem.h -- IO base function header for compress/uncompress .zip
    files using zlib + zip or unzip API
 

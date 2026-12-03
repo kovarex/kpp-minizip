@@ -1,3 +1,8 @@
+// The library's interface (interface.txt): its users write its names qualified (design.md 16).
+// Its functions, defined in the library's files: fopen_buf_func, fopen64_buf_func, fopendisk_buf_func,
+//   fopendisk64_buf_func, fread_buf_func, fwrite_buf_func, ftell_buf_func, ftell64_buf_func, fseek_buf_func,
+//   fseek64_buf_func, fclose_buf_func, ferror_buf_func, fill_buffer_filefunc, fill_buffer_filefunc64
+
 /* ioapi_buf.h -- IO base function header for compress/uncompress .zip
    files using zlib + zip or unzip API
 

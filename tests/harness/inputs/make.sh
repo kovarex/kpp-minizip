@@ -1,8 +1,11 @@
 #!/bin/bash
 # Makes this directory's zip files, the harness's archives from other encoders, from contents this script writes
 # (words and pseudo-random bytes, nobody's files): Info-ZIP's zip (deflated, stored, and one entry streamed from a
-# pipe, with a data descriptor and Zip64 sizes), Python's zipfile (levels 1 and 9, stored, an empty file, a
-# directory, comments, a UTF-8 name, Zip64 extra fields) and Java's jar (data descriptors). Their dates are fixed.
+# pipe, with a data descriptor and Zip64 sizes; an archive with Zip64 forced, its central directory's sizes in
+# Zip64 extra fields and its end record Zip64's; and one encrypted, its password kpp-harness, the minizip.c
+# harness's), Python's zipfile (levels 1 and 9, stored, an empty file, a directory, comments, a UTF-8 name, Zip64
+# extra fields) and Java's jar (data descriptors). Their dates are fixed, but for the piped entry's (the time this
+# runs); and the encrypted archive's headers hold random bytes: those two differ each time this runs.
 #   tests/harness/inputs/make.sh   (needs zip, python3 and jar)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -40,6 +43,11 @@ rm -f "$here"/*.zip
 # Info-ZIP: deflated at -9, then one file stored (-0) added, and one entry from a pipe (no size known in advance).
 (cd "$work/files" && TZ=UTC zip -X -q -9 -r "$here/info-zip.zip" text data empty.txt && TZ=UTC zip -X -q -0 "$here/info-zip.zip" data/random.bin)
 (cd "$work/files" && cat text/medium.txt | TZ=UTC zip -X -q -9 | cat > "$here/info-zip-pipe.zip")
+# Info-ZIP with Zip64 forced (-fz), and encrypted (-P: deflated entries, then a stored one larger than the 64 KB
+# that unzip reads and decrypts at a time).
+(cd "$work/files" && TZ=UTC zip -X -q -9 -fz "$here/info-zip-zip64.zip" text/medium.txt data/zeros.bin empty.txt)
+(cd "$work/files" && TZ=UTC zip -X -q -9 -P kpp-harness "$here/info-zip-crypt.zip" text/small.txt data/random.bin &&
+  TZ=UTC zip -X -q -0 -P kpp-harness "$here/info-zip-crypt.zip" text/large.txt)
 # Python's zipfile.
 python3 -I - "$work/files" "$here/python.zip" <<'PY'
 import sys, zipfile

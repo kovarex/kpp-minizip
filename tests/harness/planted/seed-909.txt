@@ -1,0 +1,42 @@
+minizip: 241 candidate sites; 40 chosen (seed 909)
+ 1 caught   unzip.kpp:769  '==' -> '!='   if (number_disk_next == s->gi.number_disk_with_CD)
+ 2 caught   zip.kpp:769  '||' -> '&&'   if ((err == ZIP_OK) && ((number_entry_CD == UINT16_MAX) || (offset_central_dir == UINT32_MAX)))
+ 3 caught   unzip.kpp:1197  '!=' -> '=='   if (unzCheckCurrentFileCoherencyHeader(s, &size_variable, &offset_local_extrafield, &size_local_extr
+ 4 caught   zip.kpp:713  '==' -> '!='   if (append == APPEND_STATUS_ADDINZIP)
+ 5 survived zip.kpp:1184  '==' -> '!='   else if (method == Z_BZIP2ED)
+ 6 caught   unzip.kpp:824  '>' -> '>='   if (bytes_to_read > 0)
+ 7 caught   unzip.kpp:919  '!=' -> '=='   if (unzReadUInt16(&s->z_filefunc, s->filestream_with_CD, &file_info.version) != UNZ_OK)
+ 8 caught   crypt.kpp:93  '!=' -> '=='   while (*passwd != 0)
+ 9 caught   zip.kpp:1097  '<' -> '<='   for (i = 0; i < size_extrafield_global; i++)
+10 caught   zip.kpp:601  '!=' -> '=='   if (pos_found != 0)
+11 caught   unzip.kpp:965  '&&' -> '||'   if ((err == UNZ_OK) && (file_info.size_file_extra != 0))
+12 caught   unzip.kpp:1149  '!=' -> '=='   else if ((err == UNZ_OK) && (value32 != s->cur_file_info.crc) && ((flags & 8) == 0))
+13 caught   zip.kpp:797  '!=' -> '=='   if (zipReadUInt32(&ziinit.z_filefunc, ziinit.filestream, &ziinit.number_disk_with_CD) != ZIP_OK)
+14 caught   unzip.kpp:1314  '<' -> '<='   for (i = 0; i < 12; i++)
+15 caught   unzip.kpp:1641  '==' -> '!='   if (s->num_file+1 == s->gi.number_entry)
+16 caught   unzip.kpp:1516  '>' -> '>='   while (s->pfile_in_zip_read->stream.avail_out > 0);
+17 survived zip.kpp:1634  '>=' -> '>'   if (pos >= UINT32_MAX || zi->number_entry > UINT16_MAX)
+18 caught   unzip.kpp:1448  '==' -> '!='   if ((s->pfile_in_zip_read->stream.avail_in == 0) &&
+19 caught   zip.kpp:595  '==' -> '!='   (*(buf+i+3)) == (ENDHEADERMAGIC >> 24 & 0xff))
+20 caught   unzip.kpp:1371  '>' -> '>='   if (len > UINT_MAX)
+21 caught   zip.kpp:1169  '==' -> '!='   if ((err == ZIP_OK) && (!zi->ci.raw))
+22 survived zip.kpp:856  '>' -> '>='   if (read_this > size_central_dir_to_read)
+23 caught   unzip.kpp:1886  '&&' -> '||'   (position >= stream_pos_begin && position < stream_pos_end);
+24 survived ioapi_buf.kpp:254  '<=' -> '<'   if (fflush_buf(opaque, stream) <= 0)
+25 caught   zip.kpp:794  '!=' -> '=='   if (zipReadUInt32(&ziinit.z_filefunc, ziinit.filestream, &ziinit.number_disk) != ZIP_OK)
+26 caught   zip.kpp:593  '==' -> '!='   (*(buf+i+1)) == (ENDHEADERMAGIC >> 8 & 0xff) &&
+27 caught   zip.kpp:1020  '||' -> '&&'   if ((level == 8) || (level == 9))
+28 caught   unzip.kpp:1159  '!=' -> '=='   if (unzReadUInt16(&s->z_filefunc, s->filestream, &size_filename) != UNZ_OK)
+29 caught   unzip.kpp:914  '!=' -> '=='   else if (magic != CENTRALHEADERMAGIC)
+30 caught   unzip.kpp:507  '!=' -> '=='   if (value32 != ZIP64ENDLOCHEADERMAGIC)
+31 caught   zip.kpp:1144  '==' -> '!='   if ((err == ZIP_OK) && (size_filename > 0))
+32 caught   unzip.kpp:524  '!=' -> '=='   if (value32 != ZIP64ENDHEADERMAGIC)
+33 survived unzip.kpp:1788  '&&' -> '||'   if (s->gi.number_entry != 0 && s->gi.number_entry != UINT16_MAX)
+34 caught   zip.kpp:766  '!=' -> '=='   if (zipReadUInt16(&ziinit.z_filefunc, ziinit.filestream, &size_comment) != ZIP_OK)
+35 survived ioapi_buf.kpp:197  '>' -> '>='   if ((streamio->readbuf_len - streamio->readbuf_pos) > 0)
+36 survived ioapi_buf.kpp:266  '>' -> '>='   if (streamio->writebuf_pos > streamio->writebuf_len)
+37 caught   crypt.kpp:78  '+ 1' -> '+ 2'   (*(pkeys+1)) = (*(pkeys+1)) * 134775813L + 1;
+38 caught   zip.kpp:528  '+ 1' -> '+ 2'   number_disk_next = zi->number_disk + 1;
+39 caught   zip.kpp:591  '>' -> '>='   for (i = read_size-3; (i--) > 0;)
+40 caught   unzip.kpp:1135  '&&' -> '||'   else if ((err == UNZ_OK) && (value16 != s->cur_file_info.compression_method))
+minizip: 33 caught, 7 survived, 0 did not build (of 40)

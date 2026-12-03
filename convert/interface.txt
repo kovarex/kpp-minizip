@@ -1,6 +1,11 @@
 # minizip's interface, converted into its scope (design.md 16): the game writes minizip::unzOpen2_64,
 # minizip::zipOpenNewFileInZip4_64, minizip::UNZ_OK. Their number macros are constants of the scope,
 # their function-like macros of values functions; a macro that is neither is a TODO of the report.
+# Upstream's public headers (its CMakeLists.txt's MINIZIP_PUBLIC_HEADERS) but crypt.h, whose functions are the
+# encryption's internals and whose macros change their arguments: a program converted with this port writes
+# minizip::fill_memory_filefunc too.
 unzip.h
 zip.h
 ioapi.h
+ioapi_buf.h
+ioapi_mem.h

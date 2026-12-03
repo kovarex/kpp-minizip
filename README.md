@@ -45,21 +45,32 @@ The repository also keeps:
 
 ## How src/ was made
 
-kpp 0.2.2125's converter (commit 7b7d2e99, its C rules: `kpp --convert --c-sources`) converted upstream's 7 `.c` and
-7 `.h` files three times, as minizip is built for Windows, Linux and FreeBSD (x86-64), and made the three one text, the
-code of one platform under `if constexpr (config::platform == ...)` and `when (...)`; then two passes, as kpp's
-programs/factorio/convert.cmd runs them on the game's libraries: each literal `0` that is a pointer written `nullptr`
-(one), and every name the unused checks report kept with `[[maybe_unused]]` (42, most of them parameters of the I/O
-callbacks). The sources are upstream's CMake library's: `crypt.c`, `ioapi.c`, `ioapi_buf.c`, `ioapi_mem.c`, `unzip.c`
-and `zip.c`, and `iowin32.c` on Windows; not the command line tools (`minizip.c`, `miniunz.c`, `minishared.c`) or
-`aes/`. The configuration, `convert/`:
+kpp's [tools/ports/convert.py](https://github.com/kovarex/kpp/blob/master/tools/ports/README.md) made it from
+`upstream/` and `convert/`, with kpp 0.2.2125 (commit 7b7d2e99, the version build.kpp's `converter` names), run in
+kpp's repository with the zlib port beside this one:
+
+```
+python tools/ports/convert.py PORT --target linux --target windows-gnu=LLVM_MINGW/bin/clang
+```
+
+Its converter (its C rules: `kpp --convert --c-sources`) converted upstream's 7 `.c` and 7 `.h` files three times, as
+minizip is built for Windows, Linux and FreeBSD (x86-64), and made the three one text, the code of one platform under
+`if constexpr (config::platform == ...)` and `when (...)`; then two passes, from builds for Linux and for Windows
+(llvm-mingw's clang): each literal `0` that is a pointer written `nullptr` (one), and every name the unused checks
+report kept with `[[maybe_unused]]` (42, most of them parameters of the I/O callbacks). `--check` with the same targets
+makes it again and compares: this `src/` is what it gives (with Linux's alone, `iowin32.kpp` differs: no pass then
+builds Windows' code). The sources are upstream's CMake library's: `crypt.c`, `ioapi.c`, `ioapi_buf.c`, `ioapi_mem.c`,
+`unzip.c` and `zip.c`, and `iowin32.c` on Windows; not the command line tools (`minizip.c`, `miniunz.c`,
+`minishared.c`) or `aes/`. The configuration, `convert/`:
 
 - `defines.txt`: `NOCRYPT`, as Factorio builds it: no PKWARE encryption, and no AES (`HAVE_AES` is undefined).
   Upstream's CMake builds both by default.
 - `undefined.txt`: the names the `#if` lines test that no build of minizip defines here (other compilers and systems,
   `HAVE_BZIP2`, `HAVE_AES`, ...). The conversion fails on any other undefined name.
-- `interface.txt`: `unzip.h`, `zip.h` and `ioapi.h`, whose macros are constants of the scope (`minizip::UNZ_OK`);
-  `uses.txt`, `inputs.txt` and `c-headers.txt`: zlib, a scoped library, its names written `zlib::crc32`;
+- `interface.txt`: upstream's public headers but `crypt.h` (the encryption's internals, whose macros change their
+  arguments): `unzip.h`, `zip.h`, `ioapi.h`, `ioapi_buf.h` and `ioapi_mem.h`, whose names a program writes qualified
+  (`minizip::fill_memory_filefunc`) and whose macros are constants of the scope (`minizip::UNZ_OK`); `uses.txt`,
+  `inputs.txt` and `c-headers.txt`: zlib, a scoped library, its names written `zlib::crc32`;
   `includer-headers.txt`: `crypt.h` tests `ZLIB_VERNUM`, which `zlib.h` defines before it.
 - `source-edits.txt`, the one hand edit, made before the converter reads the files: `ioapi.c` defines `snprintf` as
   `_snprintf` on Windows, MSVC's, which does not end a cut text with a 0; the port calls the C library's `snprintf`
@@ -90,21 +101,54 @@ stay in the game's copy (kpp's library-registry.md, decision 2):
   Python's zipfile in `tests/harness/inputs/` (another encoder: a UTF-8 name, a directory, Zip64 extra fields), and
   damaged archives. They pass on Linux, debug and release. The zlib they use is the release that `build.lock` pins.
 - `tests/harness/run.sh`, the differential harness: `tests/harness/minizip.c` built once with upstream's C minizip and
-  C zlib and once converted to kpp with this port and the zlib port, run on the same files; the two outputs must be
-  the same bytes: minizip's constants, three zip files written with entries stored and deflated at levels 1, 6 and 9
-  of pseudo-random sizes and contents, extra fields and comments, their bytes, and each read back in pieces of
-  pseudo-random sizes, with `unzLocateFile` and file positions; and the archives of `tests/harness/inputs/`, which
-  Info-ZIP's zip (and an entry streamed from a pipe: a data descriptor and Zip64 sizes), Python's zipfile and Java's
-  jar wrote (`inputs/make.sh` makes them, from contents it writes). On Linux (clang 19, kpp 0.2.2125): the same 103
-  lines from C and kpp, with kpp's debug and release builds.
+  C zlib and once converted to kpp for the same platform with this port and the zlib port, run on the same files; the
+  two outputs must be the same bytes:
+  - minizip's constants;
+  - three zip files written with entries stored and deflated at levels 1, 6 and 9 of pseudo-random sizes and
+    contents, extra fields and comments, their bytes, and each read back in pieces of pseudo-random sizes, with
+    `unzLocateFile` and file positions;
+  - the archives of `tests/harness/inputs/`, which Info-ZIP's zip (with an entry streamed from a pipe: a data
+    descriptor and Zip64 sizes; one archive with Zip64 fields on every entry; one encrypted, a stored entry of it
+    larger than the 64 KB unzip reads at a time, read with its password, a wrong one and none), Python's zipfile and
+    Java's jar wrote (`inputs/make.sh` makes them, from contents it writes);
+  - the edge cases (`edges()`): an archive read again with each byte of its end record, of a central header and of a
+    local header changed; 65,535 and 65,536 entries (past 65,535 the end record is Zip64's) and one more added to the
+    larger; entries copied raw into another archive; entries added to archives (`APPEND_STATUS_ADDINZIP`), one of them
+    with a global comment of 3,000 bytes, one with bytes put before it (a self-extracting archive made with `cat`),
+    and to a file that is not one; an archive written after other bytes (`APPEND_STATUS_CREATEAFTER`); archives split
+    into disks (`zipOpen3_64`), one with two entries on its first disk and one of 107 disks; part of each entry read,
+    with `unzTell64`, `unzEndOfFile`, `unzGetLocalExtrafield`, `unzSeek64` and `unzSetOffset64`; the global comment
+    asked for with no buffer and with buffers of 0 and 2 bytes; archives written and read in memory (`ioapi_mem`) and
+    through buffered files (`ioapi_buf`); and writes that fail: an archive written through write functions of which
+    one call writes nothing, each of its 57 writes in turn, and one of 120 entries, each write of its `zipClose`.
 
-Not checked yet: the harness on Windows and FreeBSD, and planted bugs (how many changed lines of `src/` the harness
-catches).
+  On Linux (clang 19, kpp 0.2.2125): the same 539 lines from C and kpp, with kpp's debug and release builds.
+- Planted bugs, how much of the conversion the harness checks: kpp's
+  [tools/ports/plant.py](https://github.com/kovarex/kpp/blob/master/tools/ports/README.md#planted-bugs) changes one
+  operator at a time on a line of `src/` that the harness runs (241 such lines here) and runs the harness. Seed 808's
+  40 bugs (`python tools/ports/plant.py PORT 40 808`, in kpp's repository): 32 caught, 8 survived; seed 909's: 33
+  caught, 7 survived; each built. Their outputs are in `tests/harness/planted/`. 13 of the 15 survivors cannot change
+  what minizip does: a comparison whose two sides, when equal, give the same result either way (9, such as
+  `if (max_back > file_size) max_back = file_size;` made `>=`), a write or a copy of nothing (2), bzip2's branch, empty
+  here (1), and a flush that returns what it was given or never returns (1). The other 2 need archives the harness
+  does not make: one past 4 GB, and one of more than 65,535 entries whose end record says 65,535 without Zip64's.
+  The harness's later tests (the encrypted and Zip64 inputs, the damaged records, the failing writes, the global
+  comment's buffers, ...) were written for the survivors of earlier samples, on other seeds.
+
+Not checked yet: the harness on Windows and FreeBSD.
 
 ## Known gaps
 
 - The converter gives a converted C file's `main` C linkage, which kpp refuses for a program's entry: the harness
   takes it out of the converted driver.
+- Upstream's own, which the port keeps (the harness shows them, C and kpp alike): minizip writes an archive of
+  exactly 65,535 entries without Zip64's end record, and its reader then refuses it (it takes 65,535 entries as the
+  sign of one); a split archive's 100th disk is named `NAME.z10`, the 10th's (`ioapi.c` leaves room for two digits),
+  and written over it, so an archive of more than 100 disks reads back wrong; and `unzSeek64` compares the position
+  asked for, in the entry, with positions in the archive file when it decides whether it has read that data
+  already.
+- Upstream's too, which the harness stays clear of: a write that fails through `ioapi_buf` is tried again forever
+  (its `fflush_buf` loops until every byte is written), so its writes fail only without `ioapi_buf`.
 
 ## Licence
 

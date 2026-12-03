@@ -34,8 +34,16 @@ done
 # kpp: the driver converted by C's rules, minizip's and zlib's names written qualified (minizip::unzOpen64,
 # zlib::crc32), built with both ports.
 cp "$here/minizip.c" "$OUT/driver/"
+# (converted for this host's platform, Linux or FreeBSD, with the predefined macros of the clang that builds the C:
+# the converter's default is Windows', whose long is 32 bits)
+case "$(uname -s)" in
+  Linux) platform=linux ;;
+  FreeBSD) platform=freebsd ;;
+  *) echo "minizip: the harness runs on Linux and FreeBSD"; exit 2 ;;
+esac
+"$CC" -dM -E -x c /dev/null > "$OUT/predefines.txt" || { echo "minizip: $CC -dM -E failed"; exit 1; }
 # (the converter gives a C file's main C linkage, which kpp refuses for a program's entry: the driver's main is kpp's)
-"$KPP" --no-std --quiet --c-sources --convert-library zlib "$ZLIB/src" --convert-library minizip "$port/src" \
+"$KPP" --no-std --quiet --c-sources --convert-platform $platform --convert-predefines "$OUT/predefines.txt" --convert-library zlib "$ZLIB/src" --convert-library minizip "$port/src" \
   --convert "$OUT/converted" --ext .c "$OUT/driver" > "$OUT/convert.txt" 2>&1 ||
   { echo "minizip: driver conversion failed"; tail -20 "$OUT/convert.txt"; exit 1; }
 sed -i 's/^extern "C" int main(/int main(/' "$OUT/converted/driver/minizip.kpp"
