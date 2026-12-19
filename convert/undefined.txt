@@ -48,6 +48,7 @@ __cplusplus
 unix
 # Defined in the C build, but every #if testing it is answered the same:
 # WINAPI_FAMILY_PARTITION: iowin32.c's `defined(WINAPI_FAMILY_PARTITION) && ...` then `!WINAPI_FAMILY_PARTITION(WINAPI_PARTITION_DESKTOP)`: no IOWIN32_USING_WINRT_API on the desktop, as undefined
+# (kpp 0.2.2125, the converter that made src/, asks for it in the Windows conversion; kpp 0.2.2723 does not)
 WINAPI_FAMILY_PARTITION
 # CALLBACK: ioapi.h's `defined(CALLBACK) && defined(USEWINDOWS_CALLBACK)`: USEWINDOWS_CALLBACK is undefined in C too
 CALLBACK
@@ -69,12 +70,6 @@ ZCALLBACK
 # IOWIN32_USING_WINRT_API: iowin32.c's, under WINAPI_FAMILY_ONE_PARTITION(WINAPI_FAMILY, WINAPI_PARTITION_APP):
 # none on the desktop
 IOWIN32_USING_WINRT_API
-# INVALID_HANDLE_VALUE and INVALID_SET_FILE_POINTER: iowin32.c's fallbacks, which windows.h defines first (kpp's
-# Windows conversion has its values). No other platform's build compiles iowin32.c, but kpp's Linux and FreeBSD
-# conversions report its #if names too, as WINAPI_FAMILY_PARTITION's (kpp 0.2.2299: without failing, and
-# tools/ports/convert.py stops at the report).
-INVALID_HANDLE_VALUE
-INVALID_SET_FILE_POINTER
 # zlib's (zconf.h's), which minizip's files test through zlib.h (zlib's undefined.txt says why each is so;
 # SEEK_SET is stdio.h's value)
 MAX_MEM_LEVEL
