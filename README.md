@@ -79,20 +79,30 @@ builds Windows' code). The sources are upstream's CMake library's: `crypt.c`, `i
 ## Factorio's copy
 
 The game Factorio used minizip before the port existed: its copy is upstream's branch 1.2 with these changes, which
-stay in the game's copy (kpp's library-registry.md, decision 2):
+stay in the game's copy (kpp's library-registry.md, decision 2). They are every difference between the game's copy and
+release 2021.5.26#1 (12 files, 547 lines added and 189 taken out, `kpp diff minizip` in the game shows them):
 
 - `#include <zlib/zlib.h>` for `#include "zlib.h"`, in every file.
 - `unzOpen64(path, int* error)` says why an archive did not open; `unzGoToFirstFile` and `unzGoToNextFile` take the
   name and info of the entry they go to (`char* filename, uint16_t filename_size, unz_file_info64* info`), as
   `unzGoToFirstFile2` does.
-- `unzip.c` reads the fixed fields of a central directory entry in one read and takes them from memory, little-endian
-  as the CPU is (upstream reads them a byte at a time); `unzGetCurrentFileInfo64` gives `UNZ_PARAMERROR` for a name,
-  extra field or comment as long as the caller's buffer or longer, where upstream reads what fits.
+- `unzip.c` reads each 16, 32 and 64-bit number of an archive (the end of central directory records, the local
+  headers, the extra fields) in one read, in the CPU's byte order (upstream reads them a byte at a time, little-endian
+  on any CPU), and does not set the number to 0 when the read fails, as upstream does. It reads the fixed
+  fields of a central directory entry in one read and takes them from memory; when that read fails, the entry's sizes
+  and disk are 0.
+- `unzGetCurrentFileInfo64` (and each call that reads an entry's info) gives `UNZ_PARAMERROR` for a name, extra field
+  or comment as long as the caller's buffer or longer, and stops there, where upstream reads what fits.
+- `unzReadCurrentFile` and `zip.c` copy a stored entry with `memcpy`, where upstream copies it a byte at a time.
 - `zip.c`: a file name or comment longer than 65,535 bytes is `ZIP_PARAMERROR`, where upstream cuts its length to 16
-  bits; a stored entry is copied with `memcpy`; `zipGetLastError(file)` is added.
+  bits; `zipGetLastError(file)` is added.
 - On Windows, `ioapi.c` opens files through `iowin32.c`'s wide functions (`fill_win32_filefunc64W`): `zipOpen64` and
   `unzOpen64` take a `wchar_t` path there; `iowin32.c` always moves with `SetFilePointerEx`.
-- `minishared.c` and `minishared.h`, the command line tools' helpers, are in the copy, unchanged.
+- `minishared.c` and `minishared.h`, the command line tools' helpers, are in the copy, unchanged; the C headers its
+  converted code needs are imported beside the port's: `utime.h` on Linux and FreeBSD, `direct.h` and `io.h` on
+  Windows.
+- No line ends in spaces: the C headers in `include/` and the comments that the converted files carry from upstream
+  lost theirs.
 
 ## Tests
 
